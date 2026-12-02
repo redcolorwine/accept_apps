@@ -1,0 +1,192 @@
+{
+  "name": "accept applications",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "181a9dd5-a48b-463e-a0ae-c30e4ff1fb58",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -240,
+        0
+      ],
+      "id": "9d4b74d5-e2f7-421c-b8e1-dbc9c3413b39",
+      "name": "получение_заявки_с_ресурса",
+      "webhookId": "181a9dd5-a48b-463e-a0ae-c30e4ff1fb58"
+    },
+    {
+      "parameters": {
+        "jsCode": "const accept_data = $input.first().json.body;\n\nconst rawName =\n  typeof accept_data.name === \"string\" ? accept_data.name.trim() : \"\";\nconst rawPhone =\n  typeof accept_data.phone === \"string\" ? accept_data.phone.trim() : \"\";\nconst rawMessage =\n  typeof accept_data.comment === \"string\" ? accept_data.comment.trim() : \"\";\n\nconst cleanedPhone = rawPhone.replace(/[\\s\\-\\(\\)]/g, '');\nconst isPhoneValid = /^\\+?[1-9]\\d{9,14}$/.test(cleanedPhone);\n\nif (!isPhoneValid) {\n  // Останавливаем сценарий или возвращаем флаг ошибки для ноды IF\n  throw new Error('Некорректный номер телефона');\n}\n\nconst name = rawName.slice(0, 100) || 'Без имени';\nconst message = rawMessage.slice(0, 1500) || '—';\n\nfunction sanitizeForSheets(str) {\n  if (/^[=+\\-@]/.test(str)) {\n    return \"'\" + str; // Превращаем формулу в обычный текст\n  }\n  return str;\n}\n\nfunction escapeHtmlForTelegram(str) {\n  return str\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;');\n}\n\nreturn [\n  {\n    json: {\n      sheets: {\n        name: sanitizeForSheets(name),\n        phone: \"'\" + cleanedPhone,\n        message: sanitizeForSheets(message),\n        date: new Date().toISOString()\n      },\n      telegram: {\n        name: escapeHtmlForTelegram(name),\n        phone: escapeHtmlForTelegram(cleanedPhone),\n        message: escapeHtmlForTelegram(message)\n      }\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        0
+      ],
+      "id": "1a26dc76-a4a0-4d2b-bc1b-1ffbc06966d1",
+      "name": "фильтр_заявки"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1ndRgtcEVSC85jaIByF79vQtJ8qLhkQbzPsf914Wm3DE",
+          "mode": "list",
+          "cachedResultName": "Заявки",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d..."
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Лист1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/..."
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $json.sheets.date }}",
+            "Name": "={{ $json.sheets.name }}",
+            "Phone": "={{ $json.sheets.phone }}",
+            "Comment": "={{ $json.sheets.message }}",
+            "Status": "Новый"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Comment",
+              "displayName": "Comment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        0
+      ],
+      "id": "ccd1f1d7-1c58-46cb-b97b-d76147cd930b",
+      "name": "запись_в_базу"
+    },
+    {
+      "parameters": {
+        "chatId": "your_chat_id",
+        "text": "=🔥 Новая заявка с сайта!\n👤 Имя: {{ $('фильтр_заявки').item.json.telegram.name }}\n📞 Телефон: {{ $('фильтр_заявки').item.json.telegram.phone }}\n💬 Запрос: {{ $('фильтр_заявки').item.json.telegram.message }}\n",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        0
+      ],
+      "id": "23b9953f-9539-4bdf-b734-d61c53104011",
+      "name": "тг_уведомление_менеджера",
+      "webhookId": "30a019d6-6ef2-4944-8598-6c55ae0beba8"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "получение_заявки_с_ресурса": {
+      "main": [
+        [
+          {
+            "node": "фильтр_заявки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "фильтр_заявки": {
+      "main": [
+        [
+          {
+            "node": "запись_в_базу",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "запись_в_базу": {
+      "main": [
+        [
+          {
+            "node": "тг_уведомление_менеджера",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "19eb3542-7478-4fed-8fc7-c2f187dcb3cb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "44b3b46d1019fdd0e723a4476d6c846f3735b3507e453425a7e965bc6ce4473a"
+  },
+  "nodeGroups": [],
+  "id": "8kMJHrPsBCXgzKsw",
+  "tags": []
+}

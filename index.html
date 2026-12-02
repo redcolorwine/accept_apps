@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Тестовый сайт — Заявка</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .card { background: white; padding: 32px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); width: 100%; max-width: 380px; }
+    h2 { margin-top: 0; font-size: 20px; color: #1a1a1a; }
+    input, textarea, button { width: 100%; box-sizing: border-box; margin-bottom: 14px; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+    button { background: #2563eb; color: white; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    #status { font-size: 13px; text-align: center; margin-top: 8px; color: #16a34a; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Оставить заявку на расчет</h2>
+    <form id="leadForm">
+      <input type="text" id="name" placeholder="Ваше имя" required>
+      <input type="tel" id="phone" placeholder="+7 (999) 000-00-00" pattern="^\+?[0-9\s\-\(\)]{10,18}$"  required>
+      <textarea id="comment" rows="3" placeholder="Опишите вашу задачу"></textarea>
+      <button type="submit">Отправить заявку</button>
+    </form>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    // Вставь сюда свой Test URL или Production URL из ноды Webhook в n8n
+    const WEBHOOK_URL = 'YOUR_URL';
+
+    document.getElementById('leadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const status = document.getElementById('status');
+      status.textContent = 'Отправка...';
+
+      const payload = {
+        name: document.getElementById('name').value,
+        phone: document.getElementById('phone').value,
+        comment: document.getElementById('comment').value
+      };
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          status.textContent = '✅ Заявка успешно отправлена!';
+          e.target.reset();
+        } else {
+          status.textContent = '❌ Ошибка при отправке';
+        }
+      } catch (err) {
+        status.textContent = '❌ Нет связи с n8n (проверь CORS или URL)';
+      }
+    });
+  </script>
+</body>
+</html>
